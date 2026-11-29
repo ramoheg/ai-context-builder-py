@@ -1,16 +1,20 @@
 [project]
 name = "ai-context-builder"
 version = "0.1.0"
-description = "Add your description here"
+description = "Turns a project folder into an AI-friendly Markdown context file."
 readme = "README.md"
 authors = [
     { name = "Ramon", email = "hegram@outlook.com" }
 ]
 requires-python = ">=3.14"
-dependencies = []
+dependencies = [
+    "anthropic>=2.14.0",
+    "pydantic>=2.14.4",
+    "python-dotenv>=1.2.4",
+]
 
 [project.scripts]
-ai-context-builder = "ai_context_builder:main"
+ai-context-builder = "ai_context_builder.__main__:main"
 
 [build-system]
 requires = ["uv_build>=0.13.7,<0.14.0"]
