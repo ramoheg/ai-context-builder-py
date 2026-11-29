@@ -1,5 +1,7 @@
 from pathlib import Path
 
+from ai_context_builder.summaries import FileSummary
+
 LANGUAGES: dict[str, str] = {
     ".py": "python",
     ".cs": "csharp",
@@ -21,15 +23,37 @@ LANGUAGES: dict[str, str] = {
 }
 
 
-def render_file(file: Path, root: Path) -> str:
+def render_summary(summary: FileSummary) -> str:
+    lines: list[str] = [f"> {summary.summary}"]
+
+    if summary.dependencies:
+        uses: str = ", ".join(f"`{dependency}`" for dependency in summary.dependencies)
+        lines.extend([">", f"> **Uses:** {uses}"])
+
+    return "\n".join(lines)
+
+
+def render_file(file: Path, root: Path, summary: FileSummary | None = None) -> str:
     relative_path: str = file.relative_to(root).as_posix()
     language: str = LANGUAGES.get(file.suffix.lower(), "")
-    content = file.read_text(encoding="utf-8").rstrip("\n")
+    content: str = file.read_text(encoding="utf-8").rstrip("\n")
 
-    return f"### {relative_path}\n\n```{language}\n{content}\n```"
+    parts: list[str] = [f"### {relative_path}"]
+
+    if summary is not None:
+        parts.append(render_summary(summary))
+
+    parts.append(f"```{language}\n{content}\n```")
+
+    return "\n\n".join(parts)
 
 
-def build_markdown(root: Path, files: list[Path], tree_lines: list[str]) -> str:
+def build_markdown(
+    root: Path,
+    files: list[Path],
+    tree_lines: list[str],
+    summaries: dict[Path, FileSummary] | None = None,
+) -> str:
     tree: str = "\n".join([f"{root.name}/", *tree_lines])
 
     sections: list[str] = [
@@ -38,6 +62,9 @@ def build_markdown(root: Path, files: list[Path], tree_lines: list[str]) -> str:
         f"```\n{tree}\n```",
         "## Files",
     ]
-    sections.extend(render_file(file, root) for file in files)
+
+    summaries = summaries or {}
+
+    sections.extend(render_file(file, root, summaries.get(file)) for file in files)
 
     return "\n\n".join(sections)
