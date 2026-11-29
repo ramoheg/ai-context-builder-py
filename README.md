@@ -144,3 +144,7 @@ src/ai_context_builder/
 - Check the dependencies in summaries against the real file list
 - Summarize files in parallel
 - Reuse summaries of files that haven't changed since the last run
+
+## License
+
+MIT, see [LICENSE](LICENSE).
