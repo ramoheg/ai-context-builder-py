@@ -29,6 +29,31 @@ SUMMARY_TOOL: ToolParam = {
     "input_schema": FileSummary.model_json_schema(),
 }
 
+MIN_LINES: int = 5
+
+SOURCE_CODE_EXTENSIONS: set[str] = {
+    ".py",
+    ".cs",
+    ".js",
+    ".ts",
+    ".jsx",
+    ".tsx",
+    ".java",
+    ".go",
+    ".rs",
+    ".cpp",
+    ".c",
+    ".h",
+    ".php",
+    ".rb",
+    ".swift",
+    ".kt",
+    ".ps1",
+    ".sh",
+}
+
+TEST_FOLDERS: set[str] = {"test", "tests", "__tests__"}
+
 
 def build_system_prompt(tree_text: str) -> str:
     return (
@@ -74,3 +99,42 @@ def summarize_file(
         raise ValueError("Claude did not return a summary.")
 
     return FileSummary.model_validate(tool_use.input)
+
+
+def is_test_file(relative_path: Path) -> bool:
+    stem: str = relative_path.stem
+
+    if stem.lower().startswith("test_") or stem.lower().endswith("_test"):
+        return True  # Python and Go: test_scanner.py, scanner_test.go
+
+    if stem.endswith(("Test", "Tests")):
+        return True  # C# and Java: ScannerTests.cs, ScannerTest.java
+
+    if stem.lower().endswith((".test", ".spec")):
+        return True  # JavaScript/TypeScript: scanner.test.js, scanner.spec.ts
+
+    return any(
+        part.lower() in TEST_FOLDERS or part.lower().endswith(".tests")
+        for part in relative_path.parent.parts
+    )
+
+
+def select_files_to_summarize(
+    files: list[Path], root: Path, max_files: int
+) -> list[Path]:
+    source_files = [
+        file for file in files if file.suffix.lower() in SOURCE_CODE_EXTENSIONS
+    ]
+
+    substantial_files = [
+        file
+        for file in source_files
+        if len(file.read_text(encoding="utf-8").splitlines()) >= MIN_LINES
+    ]
+
+    prioritized = sorted(
+        substantial_files,
+        key=lambda f: (is_test_file(f.relative_to(root)), -f.stat().st_size),
+    )
+
+    return prioritized[:max_files]
