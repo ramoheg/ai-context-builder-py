@@ -1,5 +1,6 @@
 from pathlib import Path
 
+import anthropic
 from anthropic import Anthropic
 from anthropic.types import ModelParam, ToolParam
 from pydantic import BaseModel, Field
@@ -69,7 +70,7 @@ def summarize_file(
     file: Path,
     root: Path,
     system_prompt: str,
-    model: ModelParam = SUMMARY_MODEL,
+    model: ModelParam,
 ) -> FileSummary:
     relative_path: str = file.relative_to(root).as_posix()
     content: str = file.read_text(encoding="utf-8").rstrip("\n")
@@ -138,3 +139,25 @@ def select_files_to_summarize(
     )
 
     return prioritized[:max_files]
+
+
+def summarize_files(
+    client: Anthropic,
+    files: list[Path],
+    root: Path,
+    tree_text: str,
+    model: ModelParam = SUMMARY_MODEL,
+) -> dict[Path, FileSummary]:
+    system_prompt: str = build_system_prompt(tree_text)
+
+    summaries: dict[Path, FileSummary] = {}
+    for index, file in enumerate(files, start=1):
+        print(
+            f"Summarizing {file.relative_to(root).as_posix()} ({index}/{len(files)})..."
+        )
+        try:
+            summaries[file] = summarize_file(client, file, root, system_prompt, model)
+        except (anthropic.APIError, ValueError, UnicodeDecodeError) as e:
+            print(f" Skipped: {e}")
+
+    return summaries
