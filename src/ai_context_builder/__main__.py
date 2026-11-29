@@ -9,6 +9,8 @@ from ai_context_builder.markdown import build_markdown
 from ai_context_builder.scanner import scan_folder
 from ai_context_builder.summaries import (
     FileSummary,
+    build_system_prompt,
+    estimate_summary_tokens,
     select_files_to_summarize,
     summarize_files,
 )
@@ -45,6 +47,12 @@ def parse_args() -> argparse.Namespace:
         default=50,
         help="maximum number of files to summarize (default: 50).",
     )
+    parser.add_argument(
+        "-y",
+        "--yes",
+        action="store_true",
+        help="summarize without asking for confirmation.",
+    )
 
     return parser.parse_args()
 
@@ -59,6 +67,11 @@ def create_client() -> Anthropic:
         )
 
     return Anthropic()
+
+
+def confirm(question: str) -> bool:
+    answer: str = input(f"{question} [y/N] ").strip().lower()
+    return answer in ("y", "yes")
 
 
 def main() -> None:
@@ -81,7 +94,21 @@ def main() -> None:
         selected: list[Path] = select_files_to_summarize(
             files, root, args.max_summaries
         )
-        summaries = summarize_files(client, selected, root, "\n".join(tree_lines))
+        system_prompt: str = build_system_prompt("\n".join(tree_lines))
+
+        if not selected:
+            print("No source files to summarize.")
+        else:
+            estimate: int = estimate_summary_tokens(selected, system_prompt)
+            question: str = (
+                f"About to summarize {len(selected)} files "
+                f"(~{estimate:,} input tokens). Continue?"
+            )
+
+            if not args.yes and not confirm(question):
+                print("Skipping summaries.")
+            else:
+                summaries = summarize_files(client, selected, root, system_prompt)
 
     content: str = build_markdown(root, files, tree_lines, summaries) + "\n"
     output_path.parent.mkdir(parents=True, exist_ok=True)

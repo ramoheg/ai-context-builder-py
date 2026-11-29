@@ -5,6 +5,8 @@ from anthropic import Anthropic
 from anthropic.types import ModelParam, ToolParam
 from pydantic import BaseModel, Field
 
+from ai_context_builder.tokens import estimate_tokens
+
 
 class FileSummary(BaseModel):
     summary: str = Field(
@@ -145,11 +147,9 @@ def summarize_files(
     client: Anthropic,
     files: list[Path],
     root: Path,
-    tree_text: str,
+    system_prompt: str,
     model: ModelParam = SUMMARY_MODEL,
 ) -> dict[Path, FileSummary]:
-    system_prompt: str = build_system_prompt(tree_text)
-
     summaries: dict[Path, FileSummary] = {}
     for index, file in enumerate(files, start=1):
         print(
@@ -161,3 +161,10 @@ def summarize_files(
             print(f" Skipped: {e}")
 
     return summaries
+
+
+def estimate_summary_tokens(files: list[Path], system_prompt: str) -> int:
+    return sum(
+        estimate_tokens(system_prompt + file.read_text(encoding="utf-8"))
+        for file in files
+    )
